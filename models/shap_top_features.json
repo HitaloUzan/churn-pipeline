@@ -1,0 +1,62 @@
+[
+  {
+    "feature": "cat__Contract_Month-to-month",
+    "mean_abs_shap": 0.5714
+  },
+  {
+    "feature": "num__tenure",
+    "mean_abs_shap": 0.3438
+  },
+  {
+    "feature": "cat__OnlineSecurity_No",
+    "mean_abs_shap": 0.2336
+  },
+  {
+    "feature": "cat__Contract_Two year",
+    "mean_abs_shap": 0.2186
+  },
+  {
+    "feature": "cat__InternetService_Fiber optic",
+    "mean_abs_shap": 0.2098
+  },
+  {
+    "feature": "num__MonthlyCharges",
+    "mean_abs_shap": 0.1951
+  },
+  {
+    "feature": "num__TotalCharges",
+    "mean_abs_shap": 0.1752
+  },
+  {
+    "feature": "num__avg_monthly_spend",
+    "mean_abs_shap": 0.1695
+  },
+  {
+    "feature": "cat__PaymentMethod_Electronic check",
+    "mean_abs_shap": 0.1609
+  },
+  {
+    "feature": "num__tenure_years",
+    "mean_abs_shap": 0.1387
+  },
+  {
+    "feature": "cat__TechSupport_No",
+    "mean_abs_shap": 0.1358
+  },
+  {
+    "feature": "cat__PaperlessBilling_No",
+    "mean_abs_shap": 0.0939
+  },
+  {
+    "feature": "cat__MultipleLines_No",
+    "mean_abs_shap": 0.0741
+  },
+  {
+    "feature": "cat__OnlineBackup_No",
+    "mean_abs_shap": 0.054
+  },
+  {
+    "feature": "cat__StreamingMovies_Yes",
+    "mean_abs_shap": 0.0484
+  }
+]

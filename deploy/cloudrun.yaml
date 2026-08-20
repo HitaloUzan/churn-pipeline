@@ -1,0 +1,28 @@
+# Reference Cloud Run service definition — apply with:
+#   gcloud run services replace deploy/cloudrun.yaml --region=<region>
+# Not applied yet; local Docker run is the current verification path (see README).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: churn-pipeline-api
+spec:
+  template:
+    spec:
+      containers:
+        - image: gcr.io/PROJECT_ID/churn-pipeline-api:latest
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      containerConcurrency: 40
+  traffic:
+    - latestRevision: true
+      percent: 100
