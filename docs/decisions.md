@@ -55,3 +55,26 @@ no compilation issues, so there was no reason to install an older interpreter ju
 This means `git clone` + `docker build` + `docker run` gets a working `/predict` endpoint with no
 retraining step required — important for a recruiter evaluating the repo without wanting to run
 the full training pipeline first.
+
+
+## ADR-009: Calibrate before attaching money to a probability
+
+`scale_pos_weight` (≈2.77) is what lets the model reach recall 0.76, but it shifts the
+scores up: on the test set a raw 0.57 corresponds to ~35% observed churn, and the mean
+score is 0.388 against a base rate of 0.265. Ranking metrics
+(ROC-AUC, PR-AUC, recall at 0.5) don't care; an expected-value calculation does.
+
+`src/model/retention.py` fits an `IsotonicRegression` on 5-fold out-of-fold scores from
+the training split — the test set is only used to report (Brier 0.159 →
+0.138). The API now returns the calibrated `churn_probability`, keeps the
+original `raw_score` and the 0.5 `churn_prediction` for compatibility, and adds a
+`retention` block: contact when `p × save_rate × MonthlyCharges × horizon − (contact_cost +
+incentive × MonthlyCharges) > 0`.
+
+On the test set that policy contacts 452 customers instead of
+540 for +7% campaign value under the placeholder assumptions.
+
+Rejected: `CalibratedClassifierCV(cv=5)` — it replaces the tuned model with a
+5-model ensemble; a separate calibrator keeps `model.joblib` (and Project 4, which reuses
+it) unchanged. Platt scaling — the reliability curve isn't sigmoid-shaped here.
+Not attempted: uplift modelling — no treatment/control data.

@@ -1,0 +1,37 @@
+{
+  "assumptions": {
+    "save_rate": 0.25,
+    "horizon_months": 12,
+    "contact_cost": 5.0,
+    "incentive_months": 1.0
+  },
+  "calibration_test": {
+    "base_rate": 0.2654364797728886,
+    "mean_raw_score": 0.3879006505012512,
+    "mean_calibrated": 0.2713968753814697,
+    "brier_raw": 0.15921569852538972,
+    "brier_calibrated": 0.13796361553779868
+  },
+  "policies_test": {
+    "contact_everyone": {
+      "contacted": 1409,
+      "contacted_share": 1.0,
+      "value": -15701.5
+    },
+    "raw_threshold_0.5": {
+      "contacted": 540,
+      "contacted_share": 0.38325053229240597,
+      "value": 20718.9
+    },
+    "expected_value_positive": {
+      "contacted": 452,
+      "contacted_share": 0.3207948899929028,
+      "value": 22207.550000000003
+    },
+    "oracle_churners_only": {
+      "contacted": 374,
+      "contacted_share": 0.2654364797728886,
+      "value": 52559.8
+    }
+  }
+}

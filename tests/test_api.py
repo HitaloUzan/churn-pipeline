@@ -45,6 +45,9 @@ def test_predict_returns_valid_response(client):
     assert 0.0 <= body["churn_probability"] <= 1.0
     assert body["churn_prediction"] in ("Yes", "No")
     assert body["risk_band"] in ("low", "medium", "high")
+    assert 0.0 <= body["raw_score"] <= 1.0
+    assert isinstance(body["retention"]["contact"], bool)
+    assert body["retention"]["contact"] == (body["retention"]["expected_value"] > 0)
 
 
 def test_predict_rejects_invalid_categorical_value(client):
