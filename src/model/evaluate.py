@@ -27,6 +27,39 @@ MODELS_DIR = ROOT / "models"
 DOCS_DIR = ROOT / "docs"
 
 
+BG, FG, DIM, GRID = "#121218", "#F5F5F7", "#8A8A94", "#2A2A33"
+DARK_RC = {
+    "figure.facecolor": BG, "axes.facecolor": BG, "savefig.facecolor": BG,
+    "axes.edgecolor": GRID, "axes.labelcolor": DIM, "text.color": FG,
+    "xtick.color": DIM, "ytick.color": DIM, "font.size": 11,
+}
+
+
+def pretty_name(name: str) -> str:
+    """'cat__Contract_Month-to-month' -> 'Contract = Month-to-month', 'num__tenure' -> 'tenure'."""
+    kind, _, rest = name.partition("__")
+    if kind == "cat" and "_" in rest:
+        col, _, value = rest.partition("_")
+        return f"{col} = {value}"
+    return rest or name
+
+
+def _darken(fig) -> None:
+    """SHAP hard-codes some greys for text and the colorbar; repaint them for the dark theme."""
+    for ax in fig.axes:
+        ax.set_facecolor(BG)
+        for spine in ax.spines.values():
+            spine.set_color(GRID)
+        ax.tick_params(colors=DIM)
+        ax.xaxis.label.set_color(DIM)
+        ax.yaxis.label.set_color(DIM)
+        for label in ax.get_yticklabels():
+            label.set_color(FG)
+    for text in fig.findobj(plt.Text):
+        if text.get_color() in ("#333333", "black", "#000000", "k"):
+            text.set_color(DIM)
+
+
 def get_feature_names(pipeline) -> list[str]:
     preprocess = pipeline.named_steps["preprocess"]
     return list(preprocess.get_feature_names_out())
@@ -60,26 +93,27 @@ def main(sample_size: int = 500):
 
     DOCS_DIR.mkdir(exist_ok=True)
 
-    plt.figure()
-    shap.summary_plot(
-        shap_values, X_transformed, feature_names=feature_names, show=False, plot_size=(8, 6)
-    )
-    plt.tight_layout()
-    plt.savefig(DOCS_DIR / "shap_summary.png", dpi=110, bbox_inches="tight")
-    plt.close()
+    names = [pretty_name(n) for n in feature_names]
+    with plt.rc_context(DARK_RC):
+        plt.figure()
+        shap.summary_plot(shap_values, X_transformed, feature_names=names, show=False, plot_size=(9, 6.5))
+        _darken(plt.gcf())
+        plt.savefig(DOCS_DIR / "shap_summary.png", dpi=150, bbox_inches="tight")
+        plt.close()
 
-    plt.figure()
-    shap.summary_plot(
-        shap_values,
-        X_transformed,
-        feature_names=feature_names,
-        plot_type="bar",
-        show=False,
-        plot_size=(8, 6),
-    )
-    plt.tight_layout()
-    plt.savefig(DOCS_DIR / "shap_feature_importance.png", dpi=110, bbox_inches="tight")
-    plt.close()
+        plt.figure()
+        shap.summary_plot(
+            shap_values,
+            X_transformed,
+            feature_names=names,
+            plot_type="bar",
+            color="#5B8CFF",
+            show=False,
+            plot_size=(9, 6.5),
+        )
+        _darken(plt.gcf())
+        plt.savefig(DOCS_DIR / "shap_feature_importance.png", dpi=150, bbox_inches="tight")
+        plt.close()
 
     mean_abs_shap = np.abs(shap_values).mean(axis=0)
     ranking = sorted(zip(feature_names, mean_abs_shap.tolist()), key=lambda x: -x[1])

@@ -20,6 +20,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY src/ src/
 COPY models/model.joblib models/model.joblib
 COPY models/metrics.json models/metrics.json
+COPY models/calibrator.joblib models/calibrator.joblib
+COPY models/retention_policy.json models/retention_policy.json
 
 RUN useradd --create-home appuser && chown -R appuser:appuser /app
 USER appuser

@@ -58,10 +58,21 @@ class CustomerFeatures(BaseModel):
     }
 
 
+class RetentionRecommendation(BaseModel):
+    contact: bool = Field(..., description="True when the expected value of a retention offer is positive")
+    expected_value: float = Field(
+        ..., description="Expected value of contacting, in the same currency as MonthlyCharges"
+    )
+    assumptions: dict = Field(..., description="Business assumptions behind expected_value (ADR-009)")
+
+
 class PredictionResponse(BaseModel):
-    churn_probability: float
+    churn_probability: float = Field(..., description="Calibrated probability of churn (isotonic, ADR-009)")
+    raw_score: float = Field(..., description="Uncalibrated model score, inflated by scale_pos_weight")
+    calibrated: bool
     churn_prediction: Literal["Yes", "No"]
     risk_band: Literal["low", "medium", "high"]
+    retention: RetentionRecommendation
 
 
 class HealthResponse(BaseModel):

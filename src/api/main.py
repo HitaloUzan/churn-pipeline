@@ -10,16 +10,25 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 
-from api.schemas import CustomerFeatures, HealthResponse, MetricsResponse, PredictionResponse
+from api.schemas import (
+    CustomerFeatures,
+    HealthResponse,
+    MetricsResponse,
+    PredictionResponse,
+    RetentionRecommendation,
+)
+from model.policy import RetentionAssumptions, expected_value
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = ROOT / "models" / "model.joblib"
 METRICS_PATH = ROOT / "models" / "metrics.json"
+CALIBRATOR_PATH = ROOT / "models" / "calibrator.joblib"
+POLICY_PATH = ROOT / "models" / "retention_policy.json"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("churn-api")
 
-state = {"model": None, "metrics": None}
+state = {"model": None, "metrics": None, "calibrator": None, "assumptions": RetentionAssumptions()}
 
 
 @asynccontextmanager
@@ -33,6 +42,13 @@ async def lifespan(app: FastAPI):
     if METRICS_PATH.exists():
         with open(METRICS_PATH) as f:
             state["metrics"] = json.load(f)
+
+    # Own artifact, produced by src/model/retention.py in this repo (same trust as model.joblib).
+    if CALIBRATOR_PATH.exists():
+        state["calibrator"] = joblib.load(CALIBRATOR_PATH)
+    if POLICY_PATH.exists():
+        with open(POLICY_PATH) as f:
+            state["assumptions"] = RetentionAssumptions(**json.load(f)["assumptions"])
 
     yield
     state.clear()
@@ -92,13 +108,23 @@ def predict(customer: CustomerFeatures):
 
     X = pd.DataFrame([customer.model_dump()])
     try:
-        probability = float(state["model"].predict_proba(X)[0, 1])
+        raw_score = float(state["model"].predict_proba(X)[0, 1])
     except Exception as exc:
         logger.error(f"Prediction failed: {exc}")
         raise HTTPException(status_code=500, detail="Prediction failed") from exc
 
+    calibrator = state.get("calibrator")
+    probability = float(calibrator.predict([raw_score])[0]) if calibrator is not None else raw_score
+    assumptions = state["assumptions"]
+    ev = float(expected_value(probability, customer.MonthlyCharges, assumptions))
+
     return PredictionResponse(
         churn_probability=round(probability, 4),
-        churn_prediction="Yes" if probability >= 0.5 else "No",
+        raw_score=round(raw_score, 4),
+        calibrated=calibrator is not None,
+        churn_prediction="Yes" if raw_score >= 0.5 else "No",
         risk_band=risk_band(probability),
+        retention=RetentionRecommendation(
+            contact=ev > 0, expected_value=round(ev, 2), assumptions=assumptions.__dict__
+        ),
     )

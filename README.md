@@ -53,6 +53,32 @@ in the test set):
 
 Confusion matrix (XGBoost, test set): 780 TN / 255 FP / 89 FN / 285 TP.
 
+| Who the model surfaces | Recall vs. precision by threshold |
+|---|---|
+| ![](docs/figures/churn_gain.png) | ![](docs/figures/churn_threshold.png) |
+
+Contacting the riskiest **20%** of customers reaches **51%** of churners; **40%** reaches **79%**.
+
+**From score to decision (ADR-009).** `scale_pos_weight` buys recall but inflates the
+scores: the mean raw score on the test set is 0.388 for a churn rate of
+0.265. An isotonic calibrator fitted on 5-fold out-of-fold scores (training split
+only) brings it to 0.271 and cuts the Brier score from 0.159 to
+0.138. With calibrated probabilities, `/predict` can attach an expected value
+to a retention offer and recommend contacting only when it is positive:
+
+![Calibration and retention value](docs/figures/churn_retention.png)
+
+| Policy (test set, placeholder business assumptions) | Contacts | Campaign value |
+|---|---|---|
+| Contact everyone | 1409 | -15,702 |
+| Raw score ≥ 0.5 (before) | 540 | 20,719 |
+| **Expected value > 0** | **452** | **22,208** |
+| Oracle (churners only) | 374 | 52,560 |
+
+Assumptions (`models/retention_policy.json`, echoed in every API response): the offer
+retains 25% of contacted would-be churners, a saved customer is worth 12 months of fee,
+each contact costs 5 plus one month of fee as incentive.
+
 **API latency**, measured against the local server with 100 sequential requests after warmup:
 **p50 = 13.5ms, p95 = 16.3ms**.
 
@@ -67,7 +93,9 @@ type and tenure dominate.
 | 4 | Contract = Two year | 0.219 |
 | 5 | InternetService = Fiber optic | 0.210 |
 
-See `docs/shap_summary.png` and `docs/shap_feature_importance.png` for the full plots, and
+![SHAP summary](docs/shap_summary.png)
+
+See `docs/shap_feature_importance.png` for the bar ranking, and
 `notebooks/01_eda.ipynb` for the exploratory analysis behind these choices.
 
 ## 5. How to run locally
@@ -128,6 +156,12 @@ deploy was sequenced after local verification instead of before).
 - **Recall ceiling (~0.76–0.78)**: with only demographic + subscription features (no usage logs,
   support tickets, or payment history), there's a hard ceiling on how separable churners are from
   this dataset alone — both the baseline and the tuned model land in the same range.
+- **Targeting is risk × value, not uplift**: the policy contacts customers likely to churn
+  and worth saving, but it can't tell who would actually *respond* to an offer (some
+  customers react negatively to retention outreach). That needs randomized treatment data
+  and an uplift model (e.g. scikit-uplift / CausalML T-learner) — this dataset has none.
+- **Business assumptions are placeholders**: save rate, horizon and costs live in one
+  dataclass (`src/model/policy.py`) for a retention team to replace with real numbers.
 - **No data drift monitoring**: the model is trained once, offline. Project 4 (MLOps) builds
   monitoring and automated retraining on top of this exact model.
 - **No auth on the API**: `/predict` is open — fine for a portfolio demo, not for production.
